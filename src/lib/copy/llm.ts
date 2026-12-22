@@ -19,15 +19,26 @@ export async function completeJson(provider: Provider, prompt: string): Promise<
   const key = process.env[keyName(provider)]!;
 
   if (provider === "gemini") {
-    const model = process.env.GEMINI_MODEL ?? "gemini-flash-latest";
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.8 } }),
-    });
-    if (!res.ok) throw new Error(`Gemini ${res.status}`);
-    const data = await res.json();
-    return data.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
+    // Free-tier models get busy (503) at times, so try a second model before giving up.
+    // Model names change over time; override with GEMINI_MODEL if one is retired.
+    const models = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ["gemini-flash-lite-latest", "gemini-3-flash-preview"];
+    let lastError: unknown;
+    for (const model of models) {
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.8 } }),
+          signal: AbortSignal.timeout(25_000), // never hang the user's request on a slow model
+        });
+        if (!res.ok) throw new Error(`Gemini ${model} ${res.status}`);
+        const data = await res.json();
+        return data.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    throw lastError;
   }
 
   if (provider === "groq") {
