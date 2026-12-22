@@ -1,6 +1,7 @@
-import { copySchema, type BusinessInput, type SiteCopy, type Tone } from "../schema";
+import { type BusinessInput, type SiteCopy, type Tone } from "../schema";
 import { fallbackCopy } from "./fallback";
 import { completeJson, pickProvider } from "./llm";
+import { mergeWithFallback } from "./normalize";
 import { buildPrompt, extractJson } from "./prompt";
 
 export async function generateCopy(
@@ -14,7 +15,9 @@ export async function generateCopy(
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const text = await completeJson(provider, buildPrompt(business, tone));
-      return { copy: copySchema.parse(extractJson(text)), source: "ai", provider };
+      const { copy, repaired } = mergeWithFallback(extractJson(text), fallbackCopy(business, tone), business);
+      if (repaired.length) console.warn(`AI copy: used fallback for ${repaired.join(", ")}`);
+      return { copy, source: "ai", provider };
     } catch (err) {
       console.error(`AI generation attempt ${attempt + 1} failed (${provider}):`, err);
     }

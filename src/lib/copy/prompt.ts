@@ -46,7 +46,7 @@ Return ONLY valid JSON with exactly these keys:
  "heroSubtitle": string (max 22 words),
  "about": string (3 sentences),
  "highlights": [ {"title": string (max 4 words), "text": string (max 18 words)} ] (exactly 3),
- "services": [ {"name": string (as given), "description": string (1 sentence, max 20 words)} ] (one per service, same order),
+ "services": [ {"name": string (as given), "description": string (1 sentence, max 20 words, REQUIRED for every service)} ] (exactly one per service, same order),
  "faq": [ {"q": string, "a": string (max 30 words)} ] (exactly 3),
  "ctaHeading": string (max 7 words),
  "ctaButton": string (max 4 words)
